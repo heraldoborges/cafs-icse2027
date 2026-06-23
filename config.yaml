@@ -1,0 +1,174 @@
+# ======================================================================
+# Constraint-Aware Feature Selection (CAFS) -- master configuration
+# ICSE 2027 submission: TuxKConfig (empirical) x DIMACS (formal)
+# ----------------------------------------------------------------------
+# Every script reads this file. Edit paths/flags here, not in the code.
+# ======================================================================
+
+paths:
+  # Directory holding the unzipped Zenodo dataset (record 19259177).
+  # After `unzip dataset.zip`, this folder must contain:
+  #   dimacs/  features_and_variable_ids/  summary.csv
+  dimacs_root: "data/dimacs_dataset"
+  # Local cache for OpenML downloads and derived artifacts.
+  cache_dir: "data/cache"
+  # Where structural metrics (one parquet per version) are written.
+  structure_dir: "data/structure"
+  # Where experiment result CSVs are written.
+  results_dir: "results"
+  # Where paper figures / LaTeX tables are written.
+  figures_dir: "paper/figures"
+
+# ----------------------------------------------------------------------
+# Versions studied. These are the Linux releases present in BOTH datasets
+# (TuxKConfig covers 4.13..5.8; the DIMACS dataset covers tagged releases
+# of LinuxX8664). `openml_id` may be left null -> auto-discovered from the
+# OpenML API by name. `dimacs_token` is the {System}__{Version} stem used
+# in the Zenodo file names (dots replaced by hyphens).
+# ----------------------------------------------------------------------
+versions:
+  - name: "4.13"
+    openml_id: null
+    dimacs_token: "LinuxX8664__4-13"
+  - name: "4.15"
+    openml_id: null
+    dimacs_token: "LinuxX8664__4-15"
+  - name: "4.20"
+    openml_id: null
+    dimacs_token: "LinuxX8664__4-20"
+  - name: "5.0"
+    openml_id: null
+    dimacs_token: "LinuxX8664__5-0"
+  - name: "5.4"
+    openml_id: 46742
+    dimacs_token: "LinuxX8664__5-4"
+  - name: "5.7"
+    openml_id: null
+    dimacs_token: "LinuxX8664__5-7"
+  - name: "5.8"
+    openml_id: 46744
+    dimacs_token: "LinuxX8664__5-8"
+
+# The translator whose DIMACS encoding drives the structural metrics.
+# "KMax" is the default because it keeps a single availability variable
+# per non-Boolean option (closer to TuxKConfig's binary columns) and is
+# far smaller for the kernel. "KConfigReader" is supported for the
+# translator-robustness analysis (RQ1 / threats to validity).
+translator: "KMax"
+
+# Target column in the TuxKConfig CSVs that we predict.
+target: "vmlinux"
+
+# All non-feature target columns to exclude from the option matrix.
+# (Mirror of the list used in the TuxKConfig EASE'25 paper.)
+target_columns:
+  - "vmlinux"
+  - "GZIP-bzImage"
+  - "GZIP-vmlinux"
+  - "GZIP"
+  - "BZIP2-bzImage"
+  - "BZIP2-vmlinux"
+  - "BZIP2"
+  - "LZMA-bzImage"
+  - "LZMA-vmlinux"
+  - "LZMA"
+  - "XZ-bzImage"
+  - "XZ-vmlinux"
+  - "XZ"
+  - "LZO-bzImage"
+  - "LZO-vmlinux"
+  - "LZO"
+  - "LZ4-bzImage"
+  - "LZ4-vmlinux"
+  - "LZ4"
+
+# Auxiliary, non-option bookkeeping columns sometimes present.
+drop_columns:
+  - "Version"
+  - "Date"
+  - "Time"
+  - "DateTime"
+  - "Compilation_Time"
+  - "Sum_Enabled_Options"
+  - "nb_yes"
+  - "active_options"
+  - "cid"
+
+# ----------------------------------------------------------------------
+# Structural metric computation
+# ----------------------------------------------------------------------
+structure:
+  # Clauses with more literals than this are still counted for clause_count
+  # and degree, but skipped for the O(n^2) pairwise VIG edge expansion
+  # (avoids blow-up on large `choice` mutexes).
+  max_arity_for_pairs: 64
+  # Cap on BFS frontier size when computing forcing-reach in the
+  # implication graph (keeps it tractable on the kernel).
+  reach_cap: 5000
+  # Compute exact betweenness (slow). If false, use k-pivot sampling.
+  exact_betweenness: false
+  betweenness_pivots: 256
+  # Community detection backend: "louvain" (python-louvain) or "labelprop".
+  community_backend: "louvain"
+  # Backbone computation: "unit" (fast unit-propagation, sound/incomplete),
+  # "sat" (complete, expensive, PySAT), or "summary_only" (use counts only).
+  backbone_mode: "unit"
+  backbone_sat_var_limit: 5000   # skip full SAT backbone above this many vars
+
+# Composite structural score used by the structure-only selector and as a
+# prior by the hybrid selectors. Weights are applied to z-scored metrics.
+composite_weights:
+  pagerank: 1.0
+  strength: 1.0
+  impl_out_reach: 1.0
+  eigenvector: 0.5
+  kcore: 0.5
+
+# ----------------------------------------------------------------------
+# Experiment protocol
+# ----------------------------------------------------------------------
+experiment:
+  n_seeds: 30                 # repetitions for variance / stability
+  test_size: 0.2
+  base_seed: 42
+  # Predictors evaluated downstream of each selector.
+  predictors: ["rf", "hgbr"]  # add "xgboost", "lightgbm", "tabpfn" if installed
+  # Selectors compared (keys resolved in cafs/selection.py).
+  selectors:
+    - "all"            # no selection (upper bound on #features)
+    - "variance"
+    - "mutual_info"
+    - "lasso"
+    - "rf_sfm"         # Acher SPLC'22 / TuxKConfig baseline
+    - "shap"
+    - "struct_only"    # structure-only (ablation)
+    - "cafs_filter"    # PROPOSED
+    - "cafs_prior"     # PROPOSED
+    - "cafs_group"     # PROPOSED
+    - "cafs_combined"  # PROPOSED (prior + group)
+  # Target cardinality for top-k selectors (rf_sfm uses its own threshold).
+  top_k: 130           # matches the ~130 options reported by TuxKConfig FS
+  # Structural pre-filter size for cafs_filter (P >> top_k).
+  prefilter_p: 1000
+  # Inner-CV grid for the prior mixing coefficient alpha (cafs_prior).
+  alpha_grid: [0.0, 0.25, 0.5, 0.75, 1.0]
+  n_jobs: -1
+
+# Predictor hyper-parameters (fixed for reproducibility).
+predictor_params:
+  rf:
+    n_estimators: 100
+    n_jobs: -1
+  hgbr:
+    max_iter: 300
+    learning_rate: 0.1
+  xgboost:
+    n_estimators: 400
+    max_depth: 8
+    learning_rate: 0.1
+  lightgbm:
+    n_estimators: 400
+    learning_rate: 0.1
+
+logging:
+  level: "INFO"

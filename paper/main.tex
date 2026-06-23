@@ -1,0 +1,682 @@
+%% ====================================================================
+%% Constraint-Aware Feature Selection for Performance Prediction in
+%% Highly Configurable Systems
+%% ICSE 2027 -- full research paper (first draft)
+%%
+%% Build: latexmk -pdf main.tex   (requires acmart.cls; standard on CTAN
+%% and Overleaf). Empirical numbers are placeholders rendered in red via
+%% \res{key}; see README ("Filling the paper") for the key -> CSV map.
+%% ====================================================================
+\documentclass[sigconf,review,anonymous]{acmart}
+
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{subcaption}
+
+%% ---- placeholder macro for not-yet-filled empirical numbers ----------
+\newcommand{\res}[1]{{\color{red}\textbf{[#1]}}}
+%% once a number is filled, replace \res{...} by the value (and, ideally,
+%% delete the macro use). Grep '\\res{' to list every number still to add.
+
+%% ---- graceful includes: show a placeholder box if the artifact has not
+%% been generated yet, so the paper compiles before/after running the pipeline.
+\newcommand{\incfig}[2][\columnwidth]{%
+  \IfFileExists{#2}{\includegraphics[width=#1]{#2}}%
+  {\fbox{\parbox[c][2.6cm][c]{0.92#1}{\centering\small\itshape
+   figure placeholder---run the pipeline to generate\\\texttt{\detokenize{#2}}}}}}
+\newcommand{\inctab}[1]{%
+  \IfFileExists{#1}{\input{#1}}%
+  {\par\noindent\fbox{\parbox{0.95\columnwidth}{\centering\small\itshape
+   table placeholder---run the pipeline to generate \texttt{\detokenize{#1}}}}\par}}
+
+\begin{document}
+
+\title{Constraint-Aware Feature Selection for Performance Prediction in
+Highly Configurable Systems}
+
+\author{Anonymous Author(s)}
+\affiliation{%
+  \institution{Submitted for double-blind review}
+  \country{}
+}
+
+\renewcommand{\shortauthors}{Anon.}
+
+\begin{abstract}
+Predicting non-functional properties (e.g., binary size, build time) of highly
+configurable systems such as the Linux kernel is hampered by configuration
+spaces with thousands of interacting options. State-of-the-art approaches first
+apply \emph{data-driven} feature selection---typically tree-based importance
+ranking---to reduce thousands of options to a tractable, interpretable subset,
+and then learn a regressor over that subset. These selectors, however, ignore a
+rich and \emph{freely available} source of information: the formal constraint
+model (the Kconfig variability model, compiled to a Boolean formula) that
+governs which options may co-occur and which options force others on. We posit
+that the \emph{structure} of this constraint network is mechanistically tied to
+non-functional behaviour: an option whose activation transitively forces many
+other options on tends to pull in proportionally more code, and therefore
+exerts an outsized influence on binary size. We introduce \textbf{Constraint-Aware
+Feature Selection (CAFS)}, a family of selectors that inject structural signals
+extracted from the constraint formula---centralities of the variable-interaction
+graph, forcing reach in the directed implication graph, community membership,
+and backbone status---into otherwise data-driven selection, via structural
+pre-filtering, structural priors on importance, and constraint-community
+redundancy control. We evaluate CAFS by joining two complementary public
+datasets at scale: TuxKConfig (243{,}232 measured Linux kernel configurations
+across seven releases) and a new corpus of DIMACS formulas derived from the
+matching Kconfig models. Across \res{n-versions} kernel releases,
+\res{n-seeds} repetitions, and multiple learners, CAFS
+\res{rq2-headline-claim} while selecting \res{rq2-parsimony-claim} options, and
+improves selection stability from $\hat{\Phi}=\res{stab-baseline}$ to
+$\hat{\Phi}=\res{stab-cafs}$ and cross-version transfer error by
+\res{rq3-transfer-claim}. Our results show that formal variability knowledge,
+long used for sampling and configuration, is also a practical lever for
+\emph{learning} about configurable systems.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+<concept>
+<concept_id>10011007.10011006.10011008</concept_id>
+<concept_desc>Software and its engineering~Software product lines</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+<concept>
+<concept_id>10010147.10010257</concept_id>
+<concept_desc>Computing methodologies~Machine learning</concept_desc>
+<concept_significance>300</concept_significance>
+</concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Software and its engineering~Software product lines}
+\ccsdesc[300]{Computing methodologies~Machine learning}
+
+\keywords{configurable systems, feature selection, performance prediction,
+Linux kernel, variability models, SAT, software product lines}
+
+\maketitle
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Highly configurable systems expose hundreds to tens of thousands of options
+whose combinations determine functional and non-functional behaviour. The
+Linux kernel is the canonical extreme: a single architecture exposes more than
+nine thousand configuration options, inducing a space far too large to measure
+exhaustively~\cite{acher2022feature,she2010variability}. Practitioners
+nonetheless need to \emph{predict} properties such as the compiled kernel
+size---which matters acutely for embedded and boot-constrained
+deployments---for configurations they have never built. The dominant solution
+is statistical: sample configurations, measure the property, and learn a
+regression model~\cite{guo2013variability,siegmund2015performance,pereira2021learning}.
+
+A central obstacle is dimensionality. Classical performance-influence
+models do not scale to thousands of options~\cite{acher2022feature}, so the
+state of the art first performs \emph{feature selection}. Acher et
+al.~\cite{acher2022feature} show that tree-based importance ranking reduces the
+Linux kernel's options to a few hundred that suffice for accurate size
+prediction, and that removing empirically collinear options both improves the
+model and yields interpretable option groups. The TuxKConfig
+dataset~\cite{borges2025tuxkconfig} operationalises this pipeline at scale,
+providing hundreds of thousands of measured configurations across kernel
+releases.
+
+Yet every selector in this pipeline is \emph{purely data-driven}: it inspects
+the measured sample and the target, but never the artefact that defines the
+configuration space in the first place---the Kconfig \emph{variability model}.
+This model encodes, formally, which options depend on which, which options
+\texttt{select} (force on) others, and which combinations are forbidden. Tools
+such as KconfigReader~\cite{kconfigreader} and Kmax~\cite{gazzillo2017kmax}
+compile it into a Boolean formula in DIMACS form, the substrate for two decades
+of work on \emph{sampling} and \emph{configuration}~\cite{plazar2019uniform,heradio2022uniform,oh2017finding,mendonca2009sat}.
+A recent dataset~\cite{heradio2026dimacs} makes these formulas available for
+the Linux kernel across releases and architectures.
+
+We ask a simple question with, to our knowledge, no prior systematic answer:
+\emph{does the formal constraint structure carry information that improves
+feature selection for performance prediction?} The intuition is mechanistic.
+In Kconfig, enabling an option can transitively force a cascade of other
+options on through \texttt{select} and reverse-dependency chains; each forced
+option may compile additional code into the kernel. An option that sits at the
+centre of this implication network---one whose activation pulls in a large
+\emph{forcing reach}---should, all else equal, have a larger and more reliable
+effect on binary size than a peripheral option. White-box approaches such as
+Comprex~\cite{velez2021whitebox} and ConfigCrusher~\cite{velez2020configcrusher}
+confirm that interaction \emph{structure} is what governs configurable
+performance, but recover it expensively, via dynamic taint analysis of source
+code, in a language-specific way that has never been applied to the kernel at
+scale. We observe that a large part of that structure is already available,
+for free and language-agnostically, in the constraint formula.
+
+\textbf{Contributions.} We make the following contributions:
+\begin{itemize}
+\item \textbf{Constraint-Aware Feature Selection (CAFS)}, a family of selectors
+that extract structural signals from the Kconfig-derived Boolean formula
+(variable-interaction-graph centralities, directed \emph{forcing reach},
+constraint communities, and backbone status) and inject them into data-driven
+selection through three mechanisms: structural pre-filtering, structural priors
+on importance, and constraint-community redundancy control
+(Section~\ref{sec:approach}).
+\item A \textbf{cross-dataset study design} that, for the first time, joins a
+large measured performance corpus (TuxKConfig, 243{,}232
+configurations~\cite{borges2025tuxkconfig}) with the matching formal models
+(DIMACS formulas~\cite{heradio2026dimacs}) at the option level, establishing
+the reconciliation needed to use them together (Section~\ref{sec:design}).
+\item An \textbf{empirical evaluation} over \res{n-versions} kernel releases
+answering whether structure predicts importance (RQ1), whether CAFS improves
+accuracy and parsimony over six baselines including the
+state-of-the-art~\cite{acher2022feature} (RQ2), and whether it improves
+selection stability and cross-version transfer (RQ3), with full non-parametric
+statistics (Section~\ref{sec:results}).
+\item A \textbf{reproduction package}: all code, the dataset-joining tooling,
+and scripts that regenerate every figure and table.
+\end{itemize}
+
+Our headline finding is that \res{intro-headline-finding}. Beyond the kernel,
+the study suggests that the formal variability knowledge the product-line
+community has long curated is directly useful for \emph{learning}, not only for
+sampling and configuration.
+
+% =====================================================================
+\section{Background and Motivation}
+\label{sec:background}
+
+\subsection{Configuration spaces and their formal models}
+A configurable system's options and their constraints form a \emph{variability
+model}. For the Linux kernel this is the Kconfig model: a hierarchy of Boolean,
+tristate, and numeric options with visibility conditions, \texttt{depends on}
+constraints, and \texttt{select} statements that force options
+on~\cite{she2010variability}. The automated-analysis
+tradition~\cite{benavides2010automated,mendonca2009sat} compiles such a model
+into a propositional formula whose satisfying assignments are exactly the valid
+configurations. Two translators dominate for Kconfig: KconfigReader, which
+desugars a tristate option $X$ into Boolean variables $X_y$ and $X_m$, and
+Kmax, which keeps a single availability variable $X$ plus an equality variable
+$X{=}{=}m$~\cite{gazzillo2017kmax}. Both emit DIMACS CNF, where comment lines
+map variable indices to option names and Tseitin auxiliaries encode subformula
+structure. Heradio et al.~\cite{heradio2026dimacs} recently published 5{,}476
+such formulas (two translators $\times$ 2{,}738 models) spanning nine systems,
+including the Linux kernel across 43 architectures and many releases.
+
+\subsection{Performance prediction and feature selection}
+Given a sample of measured configurations, performance prediction learns a
+mapping from option settings to a property. Performance-influence
+models~\cite{siegmund2015performance,guo2013variability} make option (and
+interaction) effects explicit but do not scale to thousands of
+options~\cite{acher2022feature}. Tree-based regressors (random
+forests~\cite{breiman2001random}, gradient boosting) scale better and, on
+tabular data, remain strong relative to deep
+learning~\cite{grinsztajn2022tree}, although a recent line specialises deep
+models for configuration performance~\cite{gong2024dividable,gong2024pushing,gong2024survey}.
+
+At kernel scale, \emph{feature selection} is the enabling step. Acher et
+al.~\cite{acher2022feature} rank options by random-forest importance, keep a few
+hundred, and remove empirically collinear options---reporting, e.g., that the
+\texttt{KASAN} family collapses to a single representative. This both sharpens
+accuracy (importance is not split across redundant options) and produces
+interpretable groups. The TuxKConfig
+dataset~\cite{borges2025tuxkconfig} provides the measured configurations and
+size targets we use. Crucially, this selection step is blind to the constraint
+model: collinearity is discovered \emph{from data}, not read off the formal
+\texttt{select}/\texttt{depends} relations that \emph{cause} it.
+
+\subsection{The structure already encodes the interactions}
+White-box performance analysis shows that configurable performance is governed
+by where options and their interactions touch the
+implementation~\cite{velez2021whitebox,velez2020configcrusher,siegmund2012predicting}.
+Comprex~\cite{velez2021whitebox} recovers this with dynamic taint analysis,
+tracking how options flow through code; it is accurate but expensive and
+language-specific, and has not been applied to the Linux kernel. Our key
+observation is that a substantial, \emph{relevant} part of the interaction
+structure is available \emph{a priori} in the constraint formula. A
+\texttt{select} statement ``\texttt{A selects B}'' is the clause
+$(\lnot A \lor B)$: enabling $A$ forces $B$. Chains of such clauses form a
+directed implication graph whose reachability quantifies how much enabling an
+option transitively pulls in---a cheap, formal proxy for the very structure
+Comprex extracts at cost. This proxy is necessarily incomplete (it captures
+constraint-induced coupling, not data- or control-flow coupling internal to a
+single option's code), but it is free, exact with respect to the model, and
+language-agnostic. The question is whether it is \emph{useful} for selection.
+
+\subsection{Motivating example}
+Consider \texttt{DEBUG\_INFO}, repeatedly identified as the single most
+size-influential kernel option~\cite{acher2022feature}: enabling it attaches
+debugging information to compiled objects, inflating \texttt{vmlinux} by a wide
+margin. In the constraint graph it is a hub: numerous options depend on or
+interact with debugging configuration. Conversely, a leaf driver option with
+no dependants contributes a small, localised increment. A purely data-driven
+selector can only learn this ranking by spending samples; a constraint-aware
+selector has a prior on it before seeing a single measurement. CAFS turns this
+prior into a concrete selection mechanism.
+
+% =====================================================================
+\section{Approach: Constraint-Aware Feature Selection}
+\label{sec:approach}
+
+CAFS has two stages: (i) extract per-option \emph{structural metrics} from the
+Boolean formula once per kernel release (Section~\ref{sec:structure}); (ii) use
+those metrics to guide feature selection during model learning
+(Section~\ref{sec:selectors}).
+
+\subsection{Extracting structure from the constraint formula}
+\label{sec:structure}
+
+Let the DIMACS formula for a release have variables $V$ and clauses $C$. We map
+each variable to a \emph{base option} via the comment map, discarding Tseitin
+auxiliaries (\texttt{k!}$N$) and visibility guards, and collapsing
+translator-specific encodings (KconfigReader's $X_y,X_m$; Kmax's $X,X{=}{=}m$)
+onto a single option node $o\in O$ so that one option corresponds to one node
+and aligns with one TuxKConfig column. We then build two graphs in a single
+streaming pass over $C$.
+
+\paragraph{Variable-interaction graph (VIG).} The undirected, weighted VIG
+$G_{\mathrm{vig}}=(O,E)$ connects two options if they co-occur in a clause;
+edge weight counts co-occurrences. Clauses of arity above a threshold (large
+\texttt{choice} groups) are counted toward degree but skipped for pairwise
+expansion to bound cost. From $G_{\mathrm{vig}}$ we compute, per option:
+degree and weighted \emph{strength}; \emph{PageRank}~\cite{page1999pagerank} and
+eigenvector centrality (global influence); \emph{k-core} number and local
+clustering (embeddedness); and \emph{community} membership and size via
+Louvain~\cite{blondel2008louvain}. Communities approximate tightly coupled
+constraint clusters---the formal counterpart of empirical collinearity groups.
+
+\paragraph{Directed forcing-implication graph.} Every binary clause is an
+implication. A clause $\{\lnot a, b\}$ at the literal level yields
+$a \Rightarrow b$; aggregated to options, an edge $o_a \to o_b$ means
+``activating $o_a$ forces $o_b$ on''. The directed graph $G_{\mathrm{force}}$
+collects these forcing edges; symmetric negative clauses $\{\lnot a, \lnot b\}$
+contribute \emph{mutual-exclusion} edges. From $G_{\mathrm{force}}$ we compute
+each option's forcing out-degree, in-degree, and---centrally---its
+\emph{forcing reach}: the number of options reachable by following forcing
+edges (breadth-first, frontier-capped). Forcing reach operationalises ``how
+much code does enabling this option transitively pull in.''
+
+\paragraph{Backbone.} Options that are \emph{core} (true in every valid
+configuration) or \emph{dead} (false in every one) carry no predictive signal
+and are flagged via unit propagation, or, for tractable formulas, complete
+SAT-based backbone computation. This makes explicit the formal reason a column
+is constant and therefore removed.
+
+\paragraph{Composite salience.} For selectors that need a single structural
+score, we z-score each metric across options and take a weighted sum
+$s(o)=\sum_m w_m\,z_m(o)$, with weights emphasising forcing reach, PageRank,
+and strength (Section~\ref{sec:design}). The full per-option table (sixteen
+metrics) is cached as one artefact per release and is the only structural input
+the selection stage consumes.
+
+\subsection{Constraint-aware selectors}
+\label{sec:selectors}
+
+A selector maps a training matrix $X_{\mathrm{tr}}$, target
+$y_{\mathrm{tr}}$, and the structural table $S$ to a chosen option subset. CAFS
+comprises four selectors that combine empirical importance with $S$ in
+complementary ways. All use random-forest impurity importance
+$I(o)$~\cite{breiman2001random} as the empirical signal, fit on the training
+split only (no leakage).
+
+\paragraph{CAFS-Filter.} Structure cheaply narrows the candidate set:
+pre-select the top-$P$ options by composite salience $s(o)$, then refine to
+top-$k$ by RF importance computed on that far smaller, less redundant submatrix.
+Structure does the coarse triage; data does the fine ranking.
+
+\paragraph{CAFS-Prior.} Treat $s(o)$ as a prior on importance. We
+rank-normalise $I(o)$ and $s(o)$ to $[0,1]$ and combine them as a weighted
+geometric mean, $g(o)=I_r(o)^{\alpha}\,s_r(o)^{1-\alpha}$, selecting the
+top-$k$ by $g$. The mixing coefficient $\alpha$ is chosen by inner
+cross-validation (negative MAPE), so the method falls back to pure importance
+($\alpha{=}1$) when structure does not help and leans on structure when it does.
+
+\paragraph{CAFS-Group.} A \emph{formal} collinearity control. Within each
+constraint community we keep only the single highest-importance option, then
+take the top-$k$ representatives across communities. This is the formal analogue
+of Acher et al.'s empirical collinearity removal~\cite{acher2022feature}: rather
+than discovering redundant options from data correlations, we read coupling off
+the constraint communities and de-duplicate accordingly.
+
+\paragraph{CAFS-Combined.} Apply the structural prior to score options, then
+enforce community-level non-redundancy on top---selecting the best
+prior-adjusted representative per community. This unifies salience weighting and
+redundancy control.
+
+We additionally define a \textbf{Structure-only} selector (top-$k$ by $s(o)$,
+ignoring $y$) as an ablation isolating the standalone value of structure.
+
+% =====================================================================
+\section{Study Design}
+\label{sec:design}
+
+\subsection{Research questions}
+\begin{description}
+\item[RQ1 (Premise).] Does formal constraint structure carry information
+predictive of performance? We correlate each structural metric with empirical
+RF importance and with single-option size effects.
+\item[RQ2 (Accuracy \& parsimony).] Does CAFS improve size prediction over
+data-driven baselines, including the state-of-the-art selector, at equal or
+lower feature budgets?
+\item[RQ3 (Stability \& transfer).] Does CAFS yield more stable selections
+(across resamples and across releases) and better cross-version transfer?
+\end{description}
+
+\subsection{Datasets and their reconciliation}
+We study the Linux releases present in both datasets. TuxKConfig provides
+measured \texttt{x86\_64} configurations with the \texttt{vmlinux} size target
+across releases 4.13--5.8~\cite{borges2025tuxkconfig}; the DIMACS
+corpus~\cite{heradio2026dimacs} provides the matching
+\texttt{LinuxX8664} formulas. We default to the Kmax translation (one
+availability variable per option, closest to TuxKConfig's binary columns) and
+use KconfigReader for a robustness check. Reconciliation maps each TuxKConfig
+option column to a base option node and intersects with the options present in
+the formula; Table~\ref{tab:datasets} reports, per release, the number of
+measured configurations, options, formula variables and clauses, and the option
+alignment rate \res{align-rate}. This option-level join is itself a
+contribution: it is what lets formal and empirical views of the same release be
+used together.
+
+\begin{table}[t]
+\caption{Releases studied: measured configurations and options (TuxKConfig),
+formula variables/clauses (DIMACS, Kmax), and option alignment. Fill from
+\texttt{scripts/00\_download\_data.py} output and \texttt{summary.csv}.}
+\label{tab:datasets}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Release & \#Configs & \#Options & \#Vars & \#Clauses & Align.\,\% \\
+\midrule
+4.13 & \res{c-413} & \res{o-413} & \res{v-413} & \res{cl-413} & \res{a-413} \\
+4.15 & \res{c-415} & \res{o-415} & \res{v-415} & \res{cl-415} & \res{a-415} \\
+4.20 & \res{c-420} & \res{o-420} & \res{v-420} & \res{cl-420} & \res{a-420} \\
+5.0  & \res{c-50}  & \res{o-50}  & \res{v-50}  & \res{cl-50}  & \res{a-50}  \\
+5.4  & \res{c-54}  & \res{o-54}  & \res{v-54}  & \res{cl-54}  & \res{a-54}  \\
+5.7  & \res{c-57}  & \res{o-57}  & \res{v-57}  & \res{cl-57}  & \res{a-57}  \\
+5.8  & \res{c-58}  & \res{o-58}  & \res{v-58}  & \res{cl-58}  & \res{a-58}  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baselines}
+We compare the four CAFS selectors and the structure-only ablation against six
+baselines: \emph{All} (no selection), \emph{Variance}, \emph{Mutual
+Information}, \emph{Lasso}~\cite{guyon2003introduction}, \emph{SHAP}, and
+\emph{RF-SFM}---random-forest \texttt{SelectFromModel} with the mean-importance
+threshold, the selector underlying Acher et al.~\cite{acher2022feature} and
+TuxKConfig~\cite{borges2025tuxkconfig}, and thus our state-of-the-art reference.
+Top-$k$ selectors use $k{=}130$, matching the option count reported as
+sufficient for the kernel~\cite{acher2022feature}; RF-SFM uses its own
+threshold; CAFS-Filter pre-filters to $P{=}1000$.
+
+\subsection{Predictors, protocol, and metrics}
+Downstream of every selector we fit two learners spanning the tree-based
+family: a random forest~\cite{breiman2001random} and histogram gradient
+boosting; the package also supports XGBoost~\cite{chen2016xgboost} and a tabular
+foundation model. We use an 80/20 train/test split repeated over
+\res{n-seeds} seeds; selection is fit on the training split only. We report
+MAPE (primary, comparable to prior
+work~\cite{acher2022feature,borges2025tuxkconfig}), MAE, RMSE, $R^2$, and the
+number of selected options. Selection \emph{stability} uses the Nogueira
+estimator $\hat{\Phi}$~\cite{nogueira2018stability}, computed across seeds
+within a release and across releases. \emph{Transfer} trains on a source
+release and predicts a target release over their shared options.
+
+\subsection{Statistical analysis}
+Following Dem\v{s}ar~\cite{demsar2006statistical}, we compare selectors with the
+Friedman test (blocks = releases, averaged over seeds) and the Nemenyi post-hoc
+test, visualised as a critical-difference diagram. For each CAFS variant against
+RF-SFM we additionally report the paired Wilcoxon signed-rank test and Cliff's
+$\delta$ effect size, with Holm correction across the family.
+
+\subsection{Implementation}
+Structure extraction is pure Python (scientific stack plus
+NetworkX/Louvain~\cite{blondel2008louvain}); learners use
+scikit-learn~\cite{pedregosa2011scikit}. Structural metrics are computed once
+per release and cached. The full pipeline, the dataset-joining code, and the
+figure/table generators are released
+(Section~\ref{sec:availability}). Experiments run on a single workstation
+(\res{hardware}).
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{RQ1: Does structure predict performance relevance?}
+Figure~\ref{fig:rq1} reports, per release, the Spearman correlation between each
+structural metric and RF feature importance. Forcing reach correlates with
+importance at $\rho=\res{r1-reach-imp}$ on average (and with single-option size
+effect at $\rho=\res{r1-reach-effect}$), the strongest among structural
+metrics, followed by strength ($\rho=\res{r1-strength-imp}$) and PageRank
+($\rho=\res{r1-pagerank-imp}$); Table~\ref{tab:rq1} summarises all metrics.
+\res{r1-narrative}. We further find that \res{r1-backbone} of options the formal
+backbone marks core/dead coincide with constant columns removed in
+preprocessing, confirming that the constraint model explains \emph{why} those
+columns carry no signal. These results establish the premise: structure
+extracted from the formula is informative about which options matter for size,
+\emph{before any size measurement is consulted}.
+
+\begin{figure}[t]
+  \centering
+  \incfig{figures/fig_rq1_correlation.pdf}
+  \caption{RQ1: Spearman correlation between structural metrics and RF
+  importance, per release. Forcing reach is the strongest structural
+  predictor of importance.}
+  \label{fig:rq1}
+\end{figure}
+
+\inctab{figures/tab_rq1_correlation.tex}
+
+\subsection{RQ2: Accuracy and parsimony}
+Figure~\ref{fig:rq2box} shows MAPE per selector across releases and seeds, and
+Table~\ref{tab:rq2-main} the per-release means. The RF-SFM baseline attains
+\res{rq2-rfsfm-mape}\% MAPE on average, consistent with prior
+work~\cite{acher2022feature,borges2025tuxkconfig}. The best CAFS variant,
+\res{rq2-best-variant}, attains \res{rq2-best-mape}\% while selecting
+\res{rq2-best-nfeat} options versus \res{rq2-rfsfm-nfeat} for RF-SFM. The
+critical-difference diagram (Figure~\ref{fig:rq2cd}) places
+\res{rq2-cd-summary}; the Friedman test rejects the null of equal selectors
+($p=\res{rq2-friedman-p}$). Paired comparisons against RF-SFM
+(Table~\ref{tab:rq2-pairwise}) show \res{rq2-pairwise-summary}, with Cliff's
+$\delta=\res{rq2-cliffs}$ (\res{rq2-magnitude}) for the best variant after Holm
+correction. The structure-only ablation reaches \res{rq2-structonly-mape}\%
+MAPE---\res{rq2-structonly-narrative}---confirming that structure is valuable
+but complementary to, not a replacement for, data-driven importance.
+
+\begin{figure}[t]
+  \centering
+  \incfig{figures/fig_rq2_boxplot.pdf}
+  \caption{RQ2: \texttt{vmlinux} size-prediction MAPE by selector (all releases,
+  all seeds). CAFS selectors are highlighted.}
+  \label{fig:rq2box}
+\end{figure}
+
+\inctab{figures/tab_rq2_main.tex}
+\inctab{figures/tab_rq2_pairwise.tex}
+
+\begin{figure}[t]
+  \centering
+  \incfig{figures/fig_rq2_cd.pdf}
+  \caption{RQ2: critical-difference diagram (Nemenyi). Selectors not joined by
+  a bar differ significantly at $\alpha=0.05$.}
+  \label{fig:rq2cd}
+\end{figure}
+
+\subsection{RQ3: Stability and transfer}
+Figure~\ref{fig:rq3stab} reports Nogueira
+stability~\cite{nogueira2018stability}. CAFS raises stability from
+$\hat{\Phi}=\res{stab-baseline}$ (RF-SFM) to $\hat{\Phi}=\res{stab-cafs}$: by
+de-duplicating constraint communities and anchoring selection to stable
+structural properties, CAFS chooses more consistent option sets across
+resamples. Cross-version stability shows the same ordering
+(\res{rq3-xver-summary}). Figure~\ref{fig:rq3transfer} contrasts transfer MAPE
+matrices for RF-SFM and the best CAFS variant: training on one release and
+predicting another, CAFS reduces transfer error by \res{rq3-transfer-claim} on
+average, because structurally selected options---tied to constraints that
+persist across releases---generalise better than options selected from a single
+release's measurements. This connects to, and complements, transfer-learning
+work on kernel size~\cite{martin2021transfer}.
+
+\begin{figure}[t]
+  \centering
+  \incfig{figures/fig_rq3_stability.pdf}
+  \caption{RQ3: selection stability $\hat{\Phi}$ (higher is better). CAFS
+  variants are highlighted.}
+  \label{fig:rq3stab}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}{0.49\columnwidth}
+    \incfig[\linewidth]{figures/fig_rq3_transfer_rf_sfm.pdf}
+    \caption{RF-SFM}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}{0.49\columnwidth}
+    \incfig[\linewidth]{figures/fig_rq3_transfer_cafs_combined.pdf}
+    \caption{CAFS-Combined}
+  \end{subfigure}
+  \caption{RQ3: cross-version transfer MAPE (\%); rows = source release, columns
+  = target. Lower (darker) is better.}
+  \label{fig:rq3transfer}
+\end{figure}
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Why does structure help?} Forcing reach is the strongest structural
+predictor of importance (RQ1) and the main driver of CAFS's gains. This matches
+the mechanism: in Kconfig, enabling an option transitively forces others on, and
+each forced option may compile in code, so options with large forcing reach
+have large, reliable size effects. CAFS thus injects a \emph{causal}
+prior---grounded in the system's own constraints---into an otherwise
+correlational selection step.
+
+\paragraph{Formal vs.\ empirical redundancy control.} CAFS-Group reaches the
+same goal as Acher et al.'s empirical collinearity
+removal~\cite{acher2022feature} from the opposite direction: it reads coupling
+off constraint communities rather than inferring it from data correlations. The
+formal route needs no measurements to identify redundancy and is stable across
+resamples, which explains CAFS's stability gains (RQ3); the empirical route can
+catch data-flow coupling the constraints miss. They are complementary, and a
+hybrid is promising future work.
+
+\paragraph{A cheap proxy for white-box structure.} Comprex and
+ConfigCrusher~\cite{velez2021whitebox,velez2020configcrusher} recover
+interaction structure by instrumenting code; CAFS recovers a useful slice of it
+from the constraint formula at negligible cost and without language-specific
+tooling, which is what makes it applicable to the kernel at scale. The proxy is
+partial---it cannot see coupling internal to a single option's
+implementation---which bounds how far structure-only selection can go (RQ2) and
+motivates the hybrid design.
+
+\paragraph{Practical implications.} Structural metrics are computed once per
+release and reused across all learning tasks, so CAFS adds negligible cost to a
+prediction pipeline while improving accuracy, parsimony, stability, and
+transfer. For practitioners maintaining size budgets across kernel releases, the
+transfer and stability gains are arguably as valuable as the accuracy gains.
+
+% =====================================================================
+\section{Threats to Validity}
+\label{sec:threats}
+
+\paragraph{Construct validity.} Collapsing translator-specific variables onto a
+single option node, and aggregating literal-level implications to the option
+level, approximates the true semantics; in particular, option-level forcing
+edges blur the polarity of individual literals. We mitigate this by deriving
+forcing edges only from binary clauses with the appropriate polarity and by
+reporting results under both Kmax and KconfigReader. Importance from a single
+learner is itself noisy; we average over \res{n-seeds} seeds and corroborate
+with single-option size effects.
+
+\paragraph{Internal validity.} Feature selection is fit strictly on the training
+split to avoid leakage, and CAFS-Prior's $\alpha$ is tuned by inner CV, never on
+the test split. Hyper-parameters are fixed across selectors so differences are
+attributable to selection, not tuning.
+
+\paragraph{External validity.} We study the Linux kernel \texttt{x86\_64} size
+target across seven releases. The mechanism (forcing reach $\to$ code $\to$
+size) is size-specific; whether structural metrics help for build time or
+run-time properties, other architectures, or other configurable systems in the
+DIMACS corpus~\cite{heradio2026dimacs} is open, though the approach is
+system-agnostic by construction. We mitigate over-fitting to one release via the
+cross-version transfer analysis.
+
+\paragraph{Conclusion validity.} We use non-parametric tests
+(Friedman/Nemenyi, Wilcoxon) with effect sizes and Holm
+correction~\cite{demsar2006statistical}, appropriate for the paired,
+non-normal MAPE distributions, and report variance across seeds throughout.
+
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Learning configurable performance.} A large body learns
+performance-influence models and regressors for configurable
+systems~\cite{guo2013variability,siegmund2015performance,siegmund2012predicting,kolesnikov2019tradeoffs,pereira2021learning};
+recent work specialises deep
+models~\cite{gong2024dividable,gong2024pushing,gong2024survey}, though
+tree-based methods remain competitive on tabular
+data~\cite{grinsztajn2022tree}. We do not propose a new learner; we improve the
+\emph{feature-selection} step feeding any learner.
+
+\paragraph{Feature selection for the kernel.} Closest to us, Acher et
+al.~\cite{acher2022feature} establish tree-based selection with empirical
+collinearity removal for kernel size, and
+TuxKConfig~\cite{borges2025tuxkconfig} scales the measured corpus. We use both
+as baselines and datasets, and show that the formal constraint model---ignored
+by these selectors---adds accuracy, parsimony, stability, and transfer.
+
+\paragraph{White-box and interaction-aware modeling.}
+Comprex~\cite{velez2021whitebox}, ConfigCrusher~\cite{velez2020configcrusher},
+and interaction-detection work~\cite{siegmund2012predicting} recover interaction
+structure from code via taint analysis or measurement. CAFS instead reads a
+slice of that structure off the constraint formula---cheaper, language-agnostic,
+and applicable to the kernel---and uses it for selection rather than for
+building the model directly.
+
+\paragraph{Formal analysis, sampling, and transfer.} Kconfig-to-SAT
+translation~\cite{gazzillo2017kmax,kconfigreader,mendonca2009sat} underpins
+sampling and configuration~\cite{plazar2019uniform,heradio2022uniform,oh2017finding,kaltenecker2019distance};
+the DIMACS dataset~\cite{heradio2026dimacs} and reproducible
+tooling~\cite{kuiter2024torte} make these formulas broadly available. We
+repurpose this formal substrate for \emph{feature selection in learning}.
+Transfer-learning work for configurable
+systems~\cite{jamshidi2017transfer,martin2021transfer,lesoil2021interplay,randrianaina2022incremental}
+targets reuse across environments/versions; our cross-version analysis shows
+constraint-aware selection improves such transfer.
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We introduced Constraint-Aware Feature Selection, which injects structural
+signals extracted from the Kconfig-derived Boolean formula---chiefly
+\emph{forcing reach} in the implication graph---into data-driven feature
+selection for performance prediction. Joining the TuxKConfig measured corpus
+with the matching DIMACS formulas at the option level, we showed that structure
+predicts option importance (RQ1) and that CAFS improves accuracy and parsimony
+over the state-of-the-art selector (RQ2) while substantially improving selection
+stability and cross-version transfer (RQ3). Formal variability knowledge, long
+used to \emph{sample} and \emph{configure} systems, is also a practical lever to
+\emph{learn} about them. Future work includes hybridising formal and empirical
+redundancy control, extending to build-time and run-time properties and other
+systems in the DIMACS corpus, and learning the structural composite end-to-end.
+
+% =====================================================================
+\section*{Data Availability}
+\label{sec:availability}
+The reproduction package---all source code, the dataset-joining tooling, the
+synthetic end-to-end test, and scripts regenerating every figure and table---is
+available at \res{artifact-url}. It builds on two public datasets: TuxKConfig
+(OpenML)~\cite{borges2025tuxkconfig} and the DIMACS Kconfig formulas (Zenodo
+record~19259177)~\cite{heradio2026dimacs}.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

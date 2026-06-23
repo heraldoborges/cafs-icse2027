@@ -1,0 +1,21 @@
+# ---- core (required to run the full pipeline + smoke test) ----
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+networkx>=3.1
+python-louvain>=0.16        # imported as `community`
+matplotlib>=3.7
+pyyaml>=6.0
+pyarrow>=12.0               # parquet caching
+openml>=0.14               # TuxKConfig download
+
+# ---- optional (enable richer baselines / faster structure; pipeline degrades
+#      gracefully if missing) ----
+# python-sat>=1.8           # complete backbone (core/dead) via SAT
+# shap>=0.43               # TreeSHAP-based selector
+# scikit-posthocs>=0.8     # exact Nemenyi post-hoc p-values
+# xgboost>=2.0             # extra predictor
+# lightgbm>=4.0            # extra predictor
+# python-igraph>=0.11      # faster centralities at kernel scale
+# tabpfn>=2.0              # tabular foundation-model predictor

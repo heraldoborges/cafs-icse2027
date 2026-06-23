@@ -1,0 +1,428 @@
+% ======================================================================
+%  References for "Constraint-Aware Feature Selection for Performance
+%  Prediction in Highly Configurable Systems" (ICSE 2027 submission)
+%  All entries are real, published works. DOIs included where verified.
+% ======================================================================
+
+% ---- The two datasets at the core of this study ----------------------
+@inproceedings{borges2025tuxkconfig,
+  author    = {Borges, Heraldo and Acher, Mathieu and Alves Pereira, Juliana
+               and Ogasawara, Eduardo},
+  title     = {Linux Kernel Configurations at Scale: A Dataset for Performance
+               Prediction},
+  booktitle = {Proceedings of the 29th International Conference on Evaluation
+               and Assessment in Software Engineering (EASE)},
+  year      = {2025},
+  publisher = {ACM},
+  doi       = {10.1145/3756681.3757004}
+}
+
+@article{heradio2026dimacs,
+  author    = {Heradio, Ruben and Cerrada, Cristina and Abad, Ismael and
+               Aranda-Escol{\'a}stico, Ernesto and Escribano, Juan Jos{\'e}
+               and Fern{\'a}ndez-Amor{\'o}s, David},
+  title     = {A Dataset of {DIMACS} Formulas Derived from {Kconfig} Models
+               for Research on Highly Configurable Software},
+  journal   = {Data in Brief},
+  volume    = {66},
+  pages     = {112747},
+  year      = {2026},
+  doi       = {10.1016/j.dib.2026.112747}
+}
+
+% ---- Closest competitor: data-driven feature selection on the kernel --
+@inproceedings{acher2022feature,
+  author    = {Acher, Mathieu and Martin, Hugo and Lesoil, Luc and
+               Blouin, Arnaud and J{\'e}z{\'e}quel, Jean-Marc and
+               Khelladi, Djamel Eddine and Barais, Olivier and
+               Alves Pereira, Juliana},
+  title     = {Feature Subset Selection for Learning Huge Configuration
+               Spaces: The Case of {Linux} Kernel Size},
+  booktitle = {Proceedings of the 26th ACM International Systems and Software
+               Product Line Conference (SPLC)},
+  pages     = {85--96},
+  year      = {2022},
+  publisher = {ACM},
+  doi       = {10.1145/3546932.3546997}
+}
+
+@article{martin2021transfer,
+  author    = {Martin, Hugo and Acher, Mathieu and Pereira, Juliana Alves and
+               Lesoil, Luc and J{\'e}z{\'e}quel, Jean-Marc and
+               Khelladi, Djamel Eddine},
+  title     = {Transfer Learning Across Variants and Versions: The Case of
+               {Linux} Kernel Size},
+  journal   = {IEEE Transactions on Software Engineering},
+  volume    = {48},
+  number    = {11},
+  pages     = {4274--4290},
+  year      = {2022},
+  doi       = {10.1109/TSE.2021.3116768}
+}
+
+% ---- White-box / interaction-aware performance modeling --------------
+@inproceedings{velez2021whitebox,
+  author    = {Velez, Miguel and Jamshidi, Pooyan and Siegmund, Norbert and
+               Apel, Sven and K{\"a}stner, Christian},
+  title     = {White-Box Analysis over Machine Learning: Modeling Performance
+               of Configurable Systems},
+  booktitle = {Proceedings of the 43rd International Conference on Software
+               Engineering (ICSE)},
+  pages     = {1072--1084},
+  year      = {2021},
+  publisher = {IEEE},
+  doi       = {10.1109/ICSE43902.2021.00100}
+}
+
+@article{velez2020configcrusher,
+  author    = {Velez, Miguel and Jamshidi, Pooyan and Sattler, Florian and
+               Siegmund, Norbert and Apel, Sven and K{\"a}stner, Christian},
+  title     = {{ConfigCrusher}: Towards White-Box Performance Analysis for
+               Configurable Systems},
+  journal   = {Automated Software Engineering},
+  volume    = {27},
+  number    = {3},
+  pages     = {265--300},
+  year      = {2020},
+  doi       = {10.1007/s10515-020-00273-8}
+}
+
+@inproceedings{siegmund2015performance,
+  author    = {Siegmund, Norbert and Grebhahn, Alexander and Apel, Sven and
+               K{\"a}stner, Christian},
+  title     = {Performance-Influence Models for Highly Configurable Systems},
+  booktitle = {Proceedings of the 10th Joint Meeting on Foundations of
+               Software Engineering (ESEC/FSE)},
+  pages     = {284--294},
+  year      = {2015},
+  publisher = {ACM},
+  doi       = {10.1145/2786805.2786845}
+}
+
+@inproceedings{siegmund2012predicting,
+  author    = {Siegmund, Norbert and Kolesnikov, Sergiy S. and K{\"a}stner,
+               Christian and Apel, Sven and Batory, Don and Rosenm{\"u}ller,
+               Marko and Saake, Gunter},
+  title     = {Predicting Performance via Automated Feature-Interaction
+               Detection},
+  booktitle = {Proceedings of the 34th International Conference on Software
+               Engineering (ICSE)},
+  pages     = {167--177},
+  year      = {2012},
+  publisher = {IEEE},
+  doi       = {10.1109/ICSE.2012.6227196}
+}
+
+@inproceedings{guo2013variability,
+  author    = {Guo, Jianmei and Czarnecki, Krzysztof and Apel, Sven and
+               Siegmund, Norbert and W{\k{a}}sowski, Andrzej},
+  title     = {Variability-Aware Performance Prediction: A Statistical
+               Learning Approach},
+  booktitle = {Proceedings of the 28th IEEE/ACM International Conference on
+               Automated Software Engineering (ASE)},
+  pages     = {301--311},
+  year      = {2013},
+  publisher = {IEEE},
+  doi       = {10.1109/ASE.2013.6693089}
+}
+
+@article{kolesnikov2019tradeoffs,
+  author    = {Kolesnikov, Sergiy and Siegmund, Norbert and K{\"a}stner,
+               Christian and Grebhahn, Alexander and Apel, Sven},
+  title     = {Tradeoffs in Modeling Performance of Highly Configurable
+               Software Systems},
+  journal   = {Software and Systems Modeling},
+  volume    = {18},
+  number    = {3},
+  pages     = {2265--2283},
+  year      = {2019},
+  doi       = {10.1007/s10270-018-0662-9}
+}
+
+% ---- Transfer learning / sampling line -------------------------------
+@inproceedings{jamshidi2017transfer,
+  author    = {Jamshidi, Pooyan and Siegmund, Norbert and Velez, Miguel and
+               K{\"a}stner, Christian and Patel, Akshay and Agarwal, Yuvraj},
+  title     = {Transfer Learning for Performance Modeling of Configurable
+               Systems: An Exploratory Analysis},
+  booktitle = {Proceedings of the 32nd IEEE/ACM International Conference on
+               Automated Software Engineering (ASE)},
+  pages     = {497--508},
+  year      = {2017},
+  publisher = {IEEE},
+  doi       = {10.1109/ASE.2017.8115661}
+}
+
+@inproceedings{kaltenecker2019distance,
+  author    = {Kaltenecker, Christian and Grebhahn, Alexander and Siegmund,
+               Norbert and Guo, Jianmei and Apel, Sven},
+  title     = {Distance-Based Sampling of Software Configuration Spaces},
+  booktitle = {Proceedings of the 41st International Conference on Software
+               Engineering (ICSE)},
+  pages     = {1084--1094},
+  year      = {2019},
+  publisher = {IEEE},
+  doi       = {10.1109/ICSE.2019.00112}
+}
+
+@inproceedings{lesoil2021interplay,
+  author    = {Lesoil, Luc and Acher, Mathieu and Blouin, Arnaud and
+               J{\'e}z{\'e}quel, Jean-Marc},
+  title     = {The Interplay of Compile-Time and Run-Time Options for
+               Performance Prediction},
+  booktitle = {Proceedings of the 25th ACM International Systems and Software
+               Product Line Conference (SPLC)},
+  pages     = {100--111},
+  year      = {2021},
+  publisher = {ACM},
+  doi       = {10.1145/3461001.3471149}
+}
+
+@inproceedings{randrianaina2022incremental,
+  author    = {Randrianaina, Georges Aaron and T{\"e}rnava, Xhevahire and
+               Khelladi, Djamel Eddine and Acher, Mathieu},
+  title     = {On the Benefits and Limits of Incremental Build of Software
+               Configurations: An Exploratory Study},
+  booktitle = {Proceedings of the 44th International Conference on Software
+               Engineering (ICSE)},
+  pages     = {1880--1891},
+  year      = {2022},
+  publisher = {ACM},
+  doi       = {10.1145/3510003.3510031}
+}
+
+% ---- Recent deep configuration performance learning ------------------
+@article{gong2024dividable,
+  author    = {Gong, Jingzhi and Chen, Tao and Bahsoon, Rami},
+  title     = {Dividable Configuration Performance Learning},
+  journal   = {IEEE Transactions on Software Engineering},
+  year      = {2024},
+  note      = {arXiv:2409.07629},
+  doi       = {10.1109/TSE.2024.3471948}
+}
+
+@misc{gong2024pushing,
+  author    = {Gong, Jingzhi and Chen, Tao},
+  title     = {Pushing the Boundary: Specialising Deep Configuration
+               Performance Learning},
+  year      = {2024},
+  eprint    = {2407.02706},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SE}
+}
+
+@article{gong2024survey,
+  author    = {Gong, Jingzhi and Chen, Tao},
+  title     = {Deep Configuration Performance Learning: A Systematic Survey
+               and Taxonomy},
+  journal   = {ACM Transactions on Software Engineering and Methodology},
+  year      = {2025},
+  note      = {arXiv:2403.03322},
+  doi       = {10.1145/3702987}
+}
+
+% ---- Systematic review of learning configuration spaces --------------
+@article{pereira2021learning,
+  author    = {Pereira, Juliana Alves and Acher, Mathieu and Martin, Hugo and
+               J{\'e}z{\'e}quel, Jean-Marc and Botterweck, Goetz and
+               Ventresque, Anthony},
+  title     = {Learning Software Configuration Spaces: A Systematic
+               Literature Review},
+  journal   = {Journal of Systems and Software},
+  volume    = {182},
+  pages     = {111044},
+  year      = {2021},
+  doi       = {10.1016/j.jss.2021.111044}
+}
+
+% ---- Formal analysis of feature models / Kconfig translators ---------
+@article{benavides2010automated,
+  author    = {Benavides, David and Segura, Sergio and Ruiz-Cort{\'e}s,
+               Antonio},
+  title     = {Automated Analysis of Feature Models 20 Years Later: A
+               Literature Review},
+  journal   = {Information Systems},
+  volume    = {35},
+  number    = {6},
+  pages     = {615--636},
+  year      = {2010},
+  doi       = {10.1016/j.is.2010.01.001}
+}
+
+@inproceedings{mendonca2009sat,
+  author    = {Mendon{\c{c}}a, Marcilio and Wasowski, Andrzej and
+               Czarnecki, Krzysztof},
+  title     = {{SAT}-Based Analysis of Feature Models Is Easy},
+  booktitle = {Proceedings of the 13th International Software Product Line
+               Conference (SPLC)},
+  pages     = {231--240},
+  year      = {2009}
+}
+
+@inproceedings{she2010variability,
+  author    = {She, Steven and Lotufo, Rafael and Berger, Thorsten and
+               W{\k{a}}sowski, Andrzej and Czarnecki, Krzysztof},
+  title     = {The Variability Model of the {Linux} Kernel},
+  booktitle = {Proceedings of the 4th International Workshop on Variability
+               Modelling of Software-Intensive Systems (VaMoS)},
+  pages     = {45--51},
+  year      = {2010}
+}
+
+@inproceedings{gazzillo2017kmax,
+  author    = {Gazzillo, Paul},
+  title     = {Kmax: Finding All Configurations of {Kbuild} Makefiles
+               Statically},
+  booktitle = {Proceedings of the 11th Joint Meeting on Foundations of
+               Software Engineering (ESEC/FSE)},
+  pages     = {279--290},
+  year      = {2017},
+  publisher = {ACM},
+  doi       = {10.1145/3106237.3106283}
+}
+
+@misc{kconfigreader,
+  author    = {K{\"a}stner, Christian},
+  title     = {{KconfigReader}: A Tool for Translating {Kconfig} Models into
+               Propositional Formulas},
+  year      = {2017},
+  howpublished = {\url{https://github.com/ckaestne/kconfigreader}}
+}
+
+@misc{kuiter2024torte,
+  author    = {Kuiter, Elias and Kr{\"u}ger, Jacob and Saake, Gunter},
+  title     = {torte: Reproducible Feature-Model Experiments {\`a} la Carte},
+  year      = {2024},
+  howpublished = {\url{https://github.com/ekuiter/torte}}
+}
+
+% ---- Sampling / SAT for configurable systems -------------------------
+@inproceedings{plazar2019uniform,
+  author    = {Plazar, Quentin and Acher, Mathieu and Perrouin, Gilles and
+               Devroey, Xavier and Cordy, Maxime},
+  title     = {Uniform Sampling of {SAT} Solutions for Configurable Systems:
+               Are We There Yet?},
+  booktitle = {Proceedings of the 12th IEEE Conference on Software Testing,
+               Validation and Verification (ICST)},
+  pages     = {240--251},
+  year      = {2019},
+  publisher = {IEEE},
+  doi       = {10.1109/ICST.2019.00032}
+}
+
+@article{heradio2022uniform,
+  author    = {Heradio, Ruben and Fern{\'a}ndez-Amor{\'o}s, David and
+               Galindo, Jos{\'e} A. and Benavides, David and Batory, Don},
+  title     = {Uniform and Scalable Sampling of Highly Configurable Systems},
+  journal   = {Empirical Software Engineering},
+  volume    = {27},
+  number    = {2},
+  pages     = {44},
+  year      = {2022},
+  doi       = {10.1007/s10664-021-10102-5}
+}
+
+@inproceedings{oh2017finding,
+  author    = {Oh, Jeho and Batory, Don and Myers, Margaret and Siegmund,
+               Norbert},
+  title     = {Finding Near-Optimal Configurations in Product Lines by
+               Random Sampling},
+  booktitle = {Proceedings of the 11th Joint Meeting on Foundations of
+               Software Engineering (ESEC/FSE)},
+  pages     = {61--71},
+  year      = {2017},
+  publisher = {ACM},
+  doi       = {10.1145/3106237.3106273}
+}
+
+% ---- Feature selection, stability, ML foundations --------------------
+@article{nogueira2018stability,
+  author    = {Nogueira, Sarah and Sechidis, Konstantinos and Brown, Gavin},
+  title     = {On the Stability of Feature Selection Algorithms},
+  journal   = {Journal of Machine Learning Research},
+  volume    = {18},
+  number    = {174},
+  pages     = {1--54},
+  year      = {2018}
+}
+
+@article{guyon2003introduction,
+  author    = {Guyon, Isabelle and Elisseeff, Andr{\'e}},
+  title     = {An Introduction to Variable and Feature Selection},
+  journal   = {Journal of Machine Learning Research},
+  volume    = {3},
+  pages     = {1157--1182},
+  year      = {2003}
+}
+
+@article{breiman2001random,
+  author    = {Breiman, Leo},
+  title     = {Random Forests},
+  journal   = {Machine Learning},
+  volume    = {45},
+  number    = {1},
+  pages     = {5--32},
+  year      = {2001},
+  doi       = {10.1023/A:1010933404324}
+}
+
+@article{demsar2006statistical,
+  author    = {Dem{\v{s}}ar, Janez},
+  title     = {Statistical Comparisons of Classifiers over Multiple Data Sets},
+  journal   = {Journal of Machine Learning Research},
+  volume    = {7},
+  pages     = {1--30},
+  year      = {2006}
+}
+
+@inproceedings{grinsztajn2022tree,
+  author    = {Grinsztajn, L{\'e}o and Oyallon, Edouard and Varoquaux, Ga{\"e}l},
+  title     = {Why Do Tree-Based Models Still Outperform Deep Learning on
+               Typical Tabular Data?},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {35},
+  pages     = {507--520},
+  year      = {2022}
+}
+
+@article{pedregosa2011scikit,
+  author    = {Pedregosa, Fabian and Varoquaux, Ga{\"e}l and Gramfort,
+               Alexandre and Michel, Vincent and Thirion, Bertrand and
+               Grisel, Olivier and others},
+  title     = {Scikit-learn: Machine Learning in {Python}},
+  journal   = {Journal of Machine Learning Research},
+  volume    = {12},
+  pages     = {2825--2830},
+  year      = {2011}
+}
+
+@inproceedings{chen2016xgboost,
+  author    = {Chen, Tianqi and Guestrin, Carlos},
+  title     = {{XGBoost}: A Scalable Tree Boosting System},
+  booktitle = {Proceedings of the 22nd ACM SIGKDD International Conference on
+               Knowledge Discovery and Data Mining (KDD)},
+  pages     = {785--794},
+  year      = {2016},
+  publisher = {ACM},
+  doi       = {10.1145/2939672.2939785}
+}
+
+@article{blondel2008louvain,
+  author    = {Blondel, Vincent D. and Guillaume, Jean-Loup and Lambiotte,
+               Renaud and Lefebvre, Etienne},
+  title     = {Fast Unfolding of Communities in Large Networks},
+  journal   = {Journal of Statistical Mechanics: Theory and Experiment},
+  volume    = {2008},
+  number    = {10},
+  pages     = {P10008},
+  year      = {2008},
+  doi       = {10.1088/1742-5468/2008/10/P10008}
+}
+
+@article{page1999pagerank,
+  author    = {Page, Lawrence and Brin, Sergey and Motwani, Rajeev and
+               Winograd, Terry},
+  title     = {The {PageRank} Citation Ranking: Bringing Order to the Web},
+  journal   = {Stanford InfoLab Technical Report},
+  year      = {1999}
+}
